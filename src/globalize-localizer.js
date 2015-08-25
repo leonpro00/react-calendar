@@ -1,77 +1,68 @@
-var globalize = require('globalize')
-var shortNames = Object.create(null);
+import dates from './utils/dates';
+import { set } from './formats';
 
-function getCulture(culture){
-  return culture
-    ? globalize.findClosestCulture(culture)
-    : globalize.culture()
+function inSame12Hr(start, end){
+  let s = 12 - dates.hours(start)
+  let e = 12 - dates.hours(end)
+  return (s <= 0 && e <= 0) || (s >= 0 && e >= 0)
 }
 
-function endOfDecade(date) {
-  date = new Date(date)
-  date.setFullYear(date.getFullYear() + 10)
-  date.setMilliseconds(date.getMilliseconds() - 1)
-  return date
+let dateRangeFormat = ({ start, end }, culture, local)=>
+  local.format(start, 'd', culture) + ' — ' + local.format(end, 'd', culture)
+
+let timeRangeFormat = ({ start, end }, culture, local)=>
+  local.format(start, 'h:mmtt', culture) +
+    ' — ' + local.format(end, inSame12Hr(start, end) ? 'h:mm' : 'h:mmtt', culture)
+
+let weekRangeFormat = ({ start, end }, culture, local)=>
+  local.format(start, 'MMM dd', culture) +
+    ' - ' + local.format(end, dates.eq(start, end, 'month') ? 'dd' : 'MMM dd', culture)
+
+export let formats = {
+  dateFormat: 'dd',
+  dayFormat: 'ddd dd/MM',
+  weekdayFormat: 'ddd',
+
+  selectRangeFormat: timeRangeFormat,
+  eventTimeRangeFormat: timeRangeFormat,
+
+  timeGutterFormat: 't',
+
+  monthHeaderFormat: 'Y',
+  dayHeaderFormat: 'dddd MMM dd',
+  dayRangeHeaderFormat: weekRangeFormat,
+  agendaHeaderFormat: dateRangeFormat,
+
+  agendaDateFormat: 'ddd MMM dd',
+  agendaTimeFormat: 't',
+  agendaTimeRangeFormat: timeRangeFormat
 }
 
-function endOfCentury(date) {
-  date = new Date(date)
-  date.setFullYear(date.getFullYear() + 100)
-  date.setMilliseconds(date.getMilliseconds() - 1)
-  return date
-}
+export default function(globalize) {
 
-function firstOfWeek(culture) {
-  culture = getCulture(culture)
-  return (culture && culture.calendar.firstDay) || 0
-}
-
-function shortDay(dayOfTheWeek){
-  var culture = getCulture(arguments[1])
-    , name = culture.name
-    , start = firstOfWeek(culture)
-
-  var names = shortNames[name] || (shortNames[name] = days());
-
-  return names[dayOfTheWeek];
-
-  function days() {
-    var days = culture.calendar.days.namesShort.slice()
-    return start === 0 ? days : days.concat(days.splice(0, start))
+  function getCulture(culture){
+    return culture
+      ? globalize.findClosestCulture(culture)
+      : globalize.culture()
   }
-}
 
-export default {
+  function firstOfWeek(culture) {
+    culture = getCulture(culture)
+    return (culture && culture.calendar.firstDay) || 0
+  }
 
-  formats: {
-    date: 'd',
-    time: 't',
-    default: 'f',
-    header: 'MMMM yyyy',
-    footer: 'D',
-    weekday: shortDay,
-    dayOfMonth: 'dd',
-    month: 'MMM',
-    year: 'yyyy',
+  set(formats)
 
-    decade: function(date, culture, localizer) {
-      return localizer.format(date, 'yyyy', culture)
-        + ' - ' + localizer.format(endOfDecade(date), 'yyyy', culture)
+  return {
+    firstOfWeek,
+
+    parse(value, format, culture){
+      return globalize.parseDate(value, format, culture)
     },
 
-    century: function(date, culture, localizer) {
-      return localizer.format(date, 'yyyy', culture)
-        + ' - ' + localizer.format(endOfCentury(date), 'yyyy', culture)
+    format(value, format, culture){
+      return globalize.format(value, format, culture)
     }
-  },
-
-  firstOfWeek: firstOfWeek,
-
-  parse: function(value, format, culture){
-    return globalize.parseDate(value, format, culture)
-  },
-
-  format: function(value, format, culture){
-    return globalize.format(value, format, culture)
   }
 }
+
